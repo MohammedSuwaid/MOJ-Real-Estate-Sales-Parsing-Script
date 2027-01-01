@@ -7,7 +7,7 @@ Tested on all 27 quarterly files from 2020-Q1 to 2026-Q3. Of 1,504,731 rows, 1,5
 ## Before you start
 
 - You need 64-bit Windows, and internet for the first run.
-- Download the zip from the **Releases** section of this page and extract it. The MOJ sales files from 2020-Q1 to 2026-Q3 are already in its `data` folder.
+- Click the green **Code** button at the top of this page, then **Download ZIP**, and extract it. The MOJ sales files from 2020-Q1 to 2026-Q3 are already in its `data` folder.
 - To add a newer quarter, download it from [civillizard's repository](https://github.com/civillizard/Saudi-Real-Estate-Data/tree/HEAD/moj/sales) and put it in `data` too. Compressed files (`.csv.gz`) work as they are.
 - Files from anywhere else must be named like `MOJ-Sales-2025-Q2.csv`.
 
@@ -18,7 +18,8 @@ your folder
 ├── start.bat                  the only thing you need to double-click
 ├── clean_pipeline.sql         the script
 ├── duckdb.exe                 the program that runs the script
-├── README.txt                 how to use it
+├── README.md                  how to use it
+├── LICENSE                    license of this script
 ├── THIRD_PARTY_LICENSES.txt   licenses of the included files
 ├── data                       the MOJ sales files (unclean)
 └── reference                  mapping and lookup files used for cleaning
