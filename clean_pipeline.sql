@@ -26,26 +26,26 @@ INSERT INTO lookup_columns VALUES
 ('سعر المتر المربع', 'Price_m2', FALSE)
 ;
 -- filename check
-SELECT
-CASE WHEN NOT regexp_full_match(parse_filename(file, true), 'MOJ-Sales-[0-9]{4}-Q[1-4]')
-THEN error('File name not recognised: ' || parse_filename(file, true)) END AS name_check
-FROM glob('data/MOJ-Sales-*.csv');
+SELECT 
+CASE WHEN NOT regexp_full_match(parse_filename(file), 'MOJ-Sales-[0-9]{4}-Q[1-4]\.csv(\.gz)?')
+THEN error('File name not recognised: ' || parse_filename(file)) END AS name_check
+FROM glob('data/*');
 -- header check
 SELECT 
 CASE 
 WHEN COUNT(column_name) > 0 THEN ERROR('Headers with no maps_to: ' || string_agg(column_name,', ')) 
 END 
-FROM (DESCRIBE SELECT * FROM read_csv('data/MOJ-Sales-*.csv', union_by_name=true, all_varchar=true)) AS r 
+FROM (DESCRIBE SELECT * FROM read_csv('data/MOJ-Sales-*', union_by_name=true, all_varchar=true)) AS r 
 LEFT JOIN lookup_columns l on r.column_name = l.col WHERE l.col IS NULL;
 
 -- loading stage fact with consistent columns
 CREATE OR REPLACE TABLE staging_fact  AS
 WITH wide AS 
-(SELECT ROW_NUMBER() OVER() AS row_id, * FROM READ_CSV('data/MOJ-Sales-*.csv', union_by_name=true, all_varchar=true, filename=true)),
+(SELECT ROW_NUMBER() OVER() AS row_id, * FROM READ_CSV('data/MOJ-Sales-*', union_by_name=true, all_varchar=true, filename=true)),
 
 long AS (FROM wide UNPIVOT INCLUDE NULLS (val for header IN (COLUMNS(* EXCLUDE(ROW_ID, filename)))))
 
-PIVOT (SELECT maps_to, row_id, parse_filename(filename, true) AS source_file, val FROM long L join lookup_columns LC ON L.header = LC.col WHERE KEEP = TRUE) ON maps_to using max(val);
+PIVOT (SELECT maps_to, row_id, string_split(parse_filename(filename), '.')[1] AS source_file, val FROM long L join lookup_columns LC ON L.header = LC.col WHERE KEEP = TRUE) ON maps_to using max(val);
 
 -- parsing dates 
 CREATE OR REPLACE TABLE receipt AS
@@ -280,7 +280,7 @@ ALTER TABLE clean_fact DROP COLUMN flag;
 -- Final checks
 SELECT 
 CASE 
-WHEN (SELECT count(*) FROM read_csv('data/MOJ-Sales-*.csv', union_by_name=true,all_varchar=true)) != (SELECT count(*) FROM clean_fact) + (SELECT count(*) FROM removed_rows) THEN error('missing rows')
+WHEN (SELECT count(*) FROM read_csv('data/MOJ-Sales-*', union_by_name=true,all_varchar=true)) != (SELECT count(*) FROM clean_fact) + (SELECT count(*) FROM removed_rows) THEN error('missing rows')
 WHEN (SELECT count(*) FROM clean_fact GROUP BY Deal_ref HAVING COUNT(*) > 1 LIMIT 1) > 0 THEN error('duplicate deal_refs')
 WHEN (SELECT COUNT(*) FROM clean_fact WHERE COLUMNS(*) IS NOT NULL) != (SELECT COUNT(*) FROM clean_fact) THEN error('some columns have empty values on some rows')
 END;
@@ -300,6 +300,7 @@ FROM (SELECT DISTINCT YEAR(real_date) AS year FROM clean_fact)
 ) TO 'yearly_files.sql' (FORMAT csv, HEADER false, QUOTE '');
 
 .read yearly_files.sql
-.mode duckbox
+
 -- how many deals were removed, and why
+.mode duckbox
 SELECT reason, count(*) AS deals FROM removed_rows GROUP BY reason ORDER BY deals DESC;
